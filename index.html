@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask your sales data: question → SQL → chart</title>
+<meta name="description" content="A text-to-SQL analytics demo on a made-up sales database: 60 prepared questions, the SQL written for each, run live in your browser and charted. 29 of the 30 scored questions match the reference answer.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f6f5f1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317191c'/%3E%3Cpath d='M9 22V15M16 22V10M23 22v-5' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<a class="skip" href="#ask">Skip to the question box</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#ask" aria-label="Ask your sales data">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#17191c"/><path d="M9 22V15M16 22V10M23 22v-5" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+      <span>Ask your sales data</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#ask">Ask</a>
+      <a href="#schema">Schema</a>
+      <a href="#accuracy">Accuracy</a>
+      <a href="#own">Your database</a>
+    </nav>
+    <div class="dbstate" id="dbstate" role="status" aria-live="polite"><i class="dot"></i><span id="dbstate-text">Loading database…</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap" id="ask">
+    <p class="eyebrow">Text-to-SQL analytics · demo on a made-up sales database</p>
+    <h1>Ask a question. Read the SQL. See the chart.</h1>
+    <p class="lede">A manager asks in plain English; the assistant writes the SQL, runs it and picks the chart. Try the <span data-n="all">60</span> prepared questions (<a href="#accuracy"><span data-n="scored">30</span> are scored: <span data-n="match">29</span> match the reference answer</a>), or edit the SQL and run anything.</p>
+
+    <form class="ask" id="ask-form" role="search" autocomplete="off">
+      <div class="ask-box">
+        <svg class="ask-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.6-3.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="ask-input" type="text" role="combobox" aria-expanded="false" aria-controls="ask-list" aria-autocomplete="list"
+               aria-label="Ask a question about sales" aria-describedby="ask-hint" placeholder="Ask a question about sales…" spellcheck="false">
+        <button class="btn btn-primary" type="submit">Ask</button>
+      </div>
+      <div class="ask-list" id="ask-list" role="listbox" hidden></div>
+    </form>
+    <p class="ask-hint" id="ask-hint">This demo knows <span data-n="all">60</span> questions. For anything else, edit the SQL and run it. In this demo, today is <span data-n="today">1 January 2027</span>, so “last quarter” is <span data-n="last-quarter">October to December 2026</span>.</p>
+    <div class="chips" id="chips" aria-label="Suggested questions"></div>
+    <div class="notice" id="ask-notice" role="status" hidden></div>
+    <noscript><div class="notice">This demo needs JavaScript: the database, the SQL editor and the charts all run in your browser.</div></noscript>
+  </section>
+
+  <section class="bench wrap" id="bench" aria-label="Answer">
+    <article class="card answer" id="answer">
+      <p class="closest" id="closest" hidden>Closest prepared question to what you typed:</p>
+      <header class="card-head">
+        <div>
+          <p class="kicker" id="answer-kicker">Answer</p>
+          <h2 class="question" id="answer-title">&nbsp;</h2>
+        </div>
+        <div class="seg" id="view-toggle" role="group" aria-label="View">
+          <button type="button" data-view="chart" aria-pressed="true">Chart</button>
+          <button type="button" data-view="table" aria-pressed="false">Table</button>
+        </div>
+      </header>
+      <p class="reading" id="reading" hidden></p>
+      <p class="measure" id="measure" hidden></p>
+      <div class="result" id="result" aria-live="polite"></div>
+      <p class="caveat" id="caveat" hidden></p>
+      <footer class="card-foot">
+        <span class="pill" id="meta-type"></span>
+        <span class="pill" id="meta-rows"></span>
+        <span class="pill" id="meta-time"></span>
+        <p class="why" id="why"></p>
+      </footer>
+    </article>
+
+    <article class="card sql" id="sql-card">
+      <header class="card-head">
+        <div>
+          <p class="kicker" id="sql-kicker">Generated SQL</p>
+          <p class="sql-state" id="sql-state"></p>
+        </div>
+        <div class="sql-actions">
+          <button type="button" class="btn btn-ghost" id="btn-reference" hidden>Reference SQL</button>
+          <button type="button" class="btn btn-ghost" id="btn-reset" hidden>Reset</button>
+        </div>
+      </header>
+      <div class="editor" id="editor">
+        <div class="editor-inner">
+          <pre class="editor-paint" id="editor-paint" aria-hidden="true"></pre>
+          <textarea id="editor-input" aria-label="SQL editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+      </div>
+      <div class="sql-error" id="sql-error" role="alert" hidden></div>
+      <div class="sql-run">
+        <button type="button" class="btn btn-primary" id="btn-run">Run query</button>
+        <span class="hint"><span class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> · </span>Read-only: only SELECT statements run</span>
+      </div>
+      <div class="verdict" id="verdict" hidden></div>
+      <details class="attempts" id="attempts" hidden></details>
+    </article>
+  </section>
+
+  <section class="wrap block" id="schema">
+    <div class="block-head">
+      <div>
+        <p class="eyebrow">The database</p>
+        <h2 class="display">What it is querying</h2>
+      </div>
+      <p class="block-lede" id="schema-lede"></p>
+    </div>
+    <div class="tables" id="tables"></div>
+    <details class="rules" id="rules">
+      <summary>Business rules the model is given along with the schema</summary>
+      <ul id="rules-list"></ul>
+    </details>
+  </section>
+
+  <section class="wrap block" id="accuracy">
+    <div class="block-head">
+      <div>
+        <p class="eyebrow">Measured, not promised</p>
+        <h2 class="display">How accurate is it?</h2>
+      </div>
+      <p class="block-lede">Each of the <span data-n="scored">30</span> scored questions has a reference query. The generated SQL counts as correct only when it returns the same result set on this database.</p>
+    </div>
+    <div class="acc">
+      <div class="card acc-score" id="acc-score"></div>
+      <div class="card acc-grid-card">
+        <p class="kicker" id="acc-grid-title">The scored questions · select one to open it above</p>
+        <div class="acc-grid" id="acc-grid"></div>
+        <ul class="acc-legend" id="acc-legend"></ul>
+      </div>
+    </div>
+    <div class="acc-method card">
+      <p class="kicker">How it was measured</p>
+      <ol id="acc-method"></ol>
+      <p class="acc-caveat"><strong>What this number does not tell you.</strong> Thirty questions on one tidy, made-up schema are a small test. The reference queries follow the same written conventions as the prompt, which makes agreement easier than it is on a database nobody has documented. Expect a lower score on free-form questions and on messier data, and measure it the same way before relying on it.</p>
+    </div>
+    <h3 class="sub" id="fail-title"></h3>
+    <div class="fails" id="fails"></div>
+  </section>
+
+  <section class="wrap block" id="own">
+    <div class="block-head">
+      <div>
+        <p class="eyebrow">Beyond the demo</p>
+        <h2 class="display">On your own database</h2>
+      </div>
+      <p class="block-lede">What the same pipeline needs before it can answer questions about data it has never seen.</p>
+    </div>
+    <div class="own">
+      <article class="card own-card">
+        <h3>Read-only access</h3>
+        <p>A database user that can only read, or a replica. The pipeline never needs more: it sends one SELECT at a time, with a time limit and a row cap, and refuses anything else.</p>
+      </article>
+      <article class="card own-card">
+        <h3>Your business rules, written down</h3>
+        <p>What counts as revenue, which orders are sales, how a return is dated. This demo runs on <span data-n="rules">9</span> such rules. The one miss above came from a rule nobody had written: whether a promotion counts as a discount a sales rep gives.</p>
+      </article>
+      <article class="card own-card">
+        <h3>Your own questions, scored the same way</h3>
+        <p>Thirty to fifty questions your people really ask, each with a reference query. The same script then reports how many answers match, before anyone relies on them.</p>
+      </article>
+      <article class="card own-card">
+        <h3>The SQL dialect</h3>
+        <p>This demo speaks SQLite. For PostgreSQL or MySQL three parts change: the schema reader, the read-only guard and the dialect named in the prompt. Those versions are not part of this sample.</p>
+      </article>
+    </div>
+    <p class="own-note">New questions also need the model call. That runs on a server which keeps the API key in an environment variable; a static page like this one has no such server, which is why it replays prepared questions.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p><strong>Tavish &amp; Brome is a fictional company.</strong> Its customers, sales reps, products and every sales figure on this page are made up and produced by a seeded generator script. No real business or person is described. The accuracy figures are measured on that made-up data.</p>
+    <p>The page is static: the SQL for the <span data-n="all">60</span> prepared questions was generated ahead of time by the Python pipeline, and every query runs live in your browser. Free-form questions need the pipeline's LLM step, which a static page cannot run without exposing an API key.</p>
+    <p>Runs on <a href="vendor/sqljs/LICENSE.txt">sql.js 1.17.0</a> (SQLite compiled to WebAssembly, MIT licence). Fonts: <a href="vendor/fonts/Inter-LICENSE.txt">Inter</a>, <a href="vendor/fonts/InstrumentSerif-LICENSE.txt">Instrument Serif</a> and <a href="vendor/fonts/JetBrainsMono-LICENSE.txt">JetBrains Mono</a> (SIL Open Font License 1.1). Charts are plain SVG drawn by the page's own script, with no chart library. No tracking, no cookies, no external requests.</p>
+  </div>
+</footer>
+
+<script src="assets/chartrule.js"></script>
+<script src="assets/charts.js"></script>
+<script src="assets/match.js"></script>
+<script src="assets/reading.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
